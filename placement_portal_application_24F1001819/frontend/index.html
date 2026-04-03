@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Placement Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const { createApp } = Vue;
+    const API = (window.location.origin || 'http://localhost:5000') + '/api';
+
+    const LoginRegister = {
+      name: 'LoginRegister',
+      template: `
+        <div class="row justify-content-center">
+          <div class="col-md-5">
+            <!-- LOGIN PAGE -->
+            <div class="card shadow" v-if="currentPage === 'login'">
+              <div class="card-body p-4">
+                <h4 class="card-title mb-4">Login</h4>
+                <form @submit.prevent="login">
+                  <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input v-model="loginForm.username" class="form-control" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input v-model="loginForm.password" type="password" class="form-control" required>
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100">Login</button>
+                </form>
+                <hr>
+                <p class="mb-1">Don't have an account? Register as:</p>
+                <button type="button" class="btn btn-outline-primary me-2" @click="goTo('register-student')">Student</button>
+                <button type="button" class="btn btn-outline-primary" @click="goTo('register-company')">Company</button>
+              </div>
+            </div>
+
+            <!-- REGISTER STUDENT PAGE (separate page) -->
+            <div class="card shadow" v-if="currentPage === 'register-student'">
+              <div class="card-body p-4">
+                <h4 class="card-title mb-4">Register as Student</h4>
+                <p class="text-danger small mb-3">Reference: use any username/password; e.g. Full Name: John Doe, Department: CSE, CGPA: 8.5, Year: 3</p>
+                <form @submit.prevent="registerStudent">
+                  <div class="mb-2">
+                    <label class="form-label">Username</label>
+                    <input v-model="studentForm.username" class="form-control" placeholder="e.g. john_doe" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Password</label>
+                    <input v-model="studentForm.password" type="password" class="form-control" placeholder="min 6 chars" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Full Name</label>
+                    <input v-model="studentForm.full_name" class="form-control" placeholder="e.g. John Doe">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Department</label>
+                    <input v-model="studentForm.department" class="form-control" placeholder="e.g. CSE, ECE">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">CGPA (optional)</label>
+                    <input v-model="studentForm.cgpa" type="number" step="0.01" class="form-control" placeholder="e.g. 8.5">
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Year (optional)</label>
+                    <input v-model="studentForm.year" type="number" class="form-control" placeholder="e.g. 3">
+                  </div>
+                  <button type="submit" class="btn btn-success">Register</button>
+                  <button type="button" class="btn btn-outline-secondary ms-2" @click="goTo('login')">Back to Login</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- REGISTER COMPANY PAGE (separate page) -->
+            <div class="card shadow" v-if="currentPage === 'register-company'">
+              <div class="card-body p-4">
+                <h4 class="card-title mb-4">Register as Company</h4>
+                <p class="text-muted small mb-3">Reference: e.g. Company Name: TechCorp, HR Contact: hr@techcorp.com</p>
+                <form @submit.prevent="registerCompany">
+                  <div class="mb-2">
+                    <label class="form-label">Username</label>
+                    <input v-model="companyForm.username" class="form-control" placeholder="e.g. techcorp_hr" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Password</label>
+                    <input v-model="companyForm.password" type="password" class="form-control" placeholder="min 6 chars" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Company Name</label>
+                    <input v-model="companyForm.company_name" class="form-control" placeholder="e.g. TechCorp Ltd" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">HR Contact</label>
+                    <input v-model="companyForm.hr_contact" class="form-control" placeholder="e.g. hr@company.com">
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Website (optional)</label>
+                    <input v-model="companyForm.website" class="form-control" placeholder="e.g. https://company.com">
+                  </div>
+                  <button type="submit" class="btn btn-success">Register</button>
+                  <button type="button" class="btn btn-outline-secondary ms-2" @click="goTo('login')">Back to Login</button>
+                </form>
+              </div>
+            </div>
+
+            <p v-if="error" class="text-danger mt-2">{{ error }}</p>
+          </div>
+        </div>
+      `,
+      data() {
+        return {
+          currentPage: 'login',
+          loginForm: { username: '', password: '' },
+          studentForm: { username: '', password: '', full_name: '', department: '', cgpa: '', year: '' },
+          companyForm: { username: '', password: '', company_name: '', hr_contact: '', website: '' },
+          error: ''
+        };
+      },
+      methods: {
+        goTo(page) {
+          this.currentPage = page;
+          this.error = '';
+        },
+        async login() {
+          this.error = '';
+          const r = await fetch(API + '/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.loginForm)
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) this.$emit('login', data);
+          else this.error = data.error || 'Login failed';
+        },
+        async registerStudent() {
+          this.error = '';
+          const payload = { ...this.studentForm };
+          if (payload.cgpa !== '' && payload.cgpa != null) payload.cgpa = parseFloat(payload.cgpa);
+          if (payload.year !== '' && payload.year != null) payload.year = parseInt(payload.year, 10);
+          const r = await fetch(API + '/auth/register/student', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) { this.$emit('register-student', data); this.goTo('login'); }
+          else this.error = data.error || 'Registration failed';
+        },
+        async registerCompany() {
+          this.error = '';
+          const r = await fetch(API + '/auth/register/company', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.companyForm)
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) { this.$emit('register-company', data); this.goTo('login'); }
+          else this.error = data.error || 'Registration failed';
+        }
+      }
+    };
+
+    const AdminDashboard = {
+      name: 'AdminDashboard',
+      props: ['user'],
+      template: `
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="mb-0">Welcome Admin</h3>
+            <button class="btn btn-sm btn-outline-secondary" @click="seedSample">Load sample data</button>
+          </div>
+          <div class="row mb-4">
+            <div class="col-md-4"><div class="card"><div class="card-body"><h5>Students</h5><p class="mb-0">{{ stats.students_count }}</p></div></div></div>
+            <div class="col-md-4"><div class="card"><div class="card-body"><h5>Companies</h5><p class="mb-0">{{ stats.companies_count }}</p></div></div></div>
+            <div class="col-md-4"><div class="card"><div class="card-body"><h5>Drives</h5><p class="mb-0">{{ stats.drives_count }}</p></div></div></div>
+          </div>
+          <div class="mb-3">
+            <input v-model="searchQ" class="form-control w-50 d-inline" placeholder="Search students or companies">
+          </div>
+          <div class="row">
+            <div class="col-md-6">
+              <h5>Pending Companies</h5>
+              <ul class="list-group">
+                <li class="list-group-item d-flex justify-content-between" v-for="c in stats.pending_companies" :key="c.id">
+                  {{ c.name }}
+                  <span>
+                    <button class="btn btn-success btn-sm me-1" @click="approveCompany(c.id)">Approve</button>
+                    <button class="btn btn-danger btn-sm" @click="rejectCompany(c.id)">Reject</button>
+                  </span>
+                </li>
+                <li class="list-group-item text-muted" v-if="!stats.pending_companies || !stats.pending_companies.length">None</li>
+              </ul>
+            </div>
+            <div class="col-md-6">
+              <h5>Pending Drives</h5>
+              <ul class="list-group">
+                <li class="list-group-item d-flex justify-content-between" v-for="d in stats.pending_drives" :key="d.id">
+                  {{ d.name }} ({{ d.company_name }})
+                  <span>
+                    <button class="btn btn-success btn-sm me-1" @click="approveDrive(d.id)">Approve</button>
+                    <button class="btn btn-danger btn-sm" @click="rejectDrive(d.id)">Reject</button>
+                  </span>
+                </li>
+                <li class="list-group-item text-muted" v-if="!stats.pending_drives || !stats.pending_drives.length">None</li>
+              </ul>
+            </div>
+          </div>
+          <h5 class="mt-4">Recent Applications</h5>
+          <table class="table table-bordered">
+            <thead><tr><th>Student</th><th>Drive</th><th>Company</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr v-for="a in stats.recent_applications" :key="a.id">
+                <td>{{ a.student_name }}</td><td>{{ a.drive_name }}</td><td>{{ a.company_name }}</td><td>{{ a.status }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `,
+      data() {
+        return { stats: { students_count: 0, companies_count: 0, drives_count: 0, pending_companies: [], pending_drives: [], recent_applications: [] }, searchQ: '' };
+      },
+      mounted() { this.load(); },
+      methods: {
+        async load() {
+          const token = localStorage.getItem('token');
+          if (!token) {
+            alert('No token found. Please login again.');
+            return;
+          }
+          const r = await fetch(API + '/admin/dashboard', { headers: { Authorization: 'Bearer ' + token } });
+          if (r.ok) {
+            this.stats = await r.json();
+          } else {
+            const data = await r.json().catch(() => ({}));
+            console.error('Dashboard load error:', data);
+            if (r.status === 401 || r.status === 422) {
+              alert('Session expired. Please login again.');
+              localStorage.removeItem('token');
+              window.location.reload();
+            }
+          }
+        },
+        async seedSample() {
+          const token = localStorage.getItem('token');
+          if (!token) {
+            alert('No token found. Please login again.');
+            return;
+          }
+          const r = await fetch(API + '/admin/seed?reset=1', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token }
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) {
+            alert(data.message || 'Sample data loaded.');
+            this.load();
+          } else {
+            alert(data.error || 'Failed to load sample data. Error: ' + (data.error || r.status));
+            if (r.status === 401 || r.status === 422) {
+              localStorage.removeItem('token');
+              window.location.reload();
+            }
+          }
+        },
+        async approveCompany(id) {
+          await fetch(API + '/admin/companies/' + id + '/approve', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          this.load();
+        },
+        async rejectCompany(id) {
+          await fetch(API + '/admin/companies/' + id + '/reject', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          this.load();
+        },
+        async approveDrive(id) {
+          await fetch(API + '/admin/drives/' + id + '/approve', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          this.load();
+        },
+        async rejectDrive(id) {
+          await fetch(API + '/admin/drives/' + id + '/reject', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          this.load();
+        }
+      }
+    };
+
+    const CompanyDashboard = {
+      name: 'CompanyDashboard',
+      props: ['user'],
+      template: `
+        <div>
+          <h3 class="mb-4">Welcome {{ company && company.name || 'Company' }}</h3>
+          <p v-if="company && company.approval_status !== 'approved'" class="text-warning">Your company is pending approval. You can create drives after admin approves.</p>
+          <button class="btn btn-primary mb-3" @click="showCreateDrive = true" v-if="company && company.approval_status === 'approved'">Create Drive</button>
+          <div class="card mb-3" v-if="showCreateDrive">
+            <div class="card-body">
+              <h5>Create Drive</h5>
+              <input v-model="newDrive.name" class="form-control mb-2" placeholder="Drive Name">
+              <input v-model="newDrive.job_title" class="form-control mb-2" placeholder="Job Title">
+              <textarea v-model="newDrive.job_description" class="form-control mb-2" placeholder="Job Description"></textarea>
+              <input v-model="newDrive.eligibility_criteria" class="form-control mb-2" placeholder="Eligibility (e.g. CGPA: 7)">
+              <input v-model="newDrive.application_deadline" type="datetime-local" class="form-control mb-2">
+              <button class="btn btn-success btn-sm" @click="createDrive">Save</button>
+              <button class="btn btn-link btn-sm" @click="showCreateDrive = false">Cancel</button>
+            </div>
+          </div>
+          <h5>Your Drives</h5>
+          <table class="table table-bordered">
+            <thead><tr><th>Name</th><th>Job Title</th><th>Status</th><th>Applicants</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr v-for="d in drives" :key="d.id">
+                <td>{{ d.name }}</td><td>{{ d.job_title }}</td><td>{{ d.status }}</td><td>{{ d.applicant_count }}</td>
+                <td>
+                  <button class="btn btn-sm btn-outline-primary" @click="viewApplications(d)">View Applications</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="card" v-if="selectedDrive">
+            <div class="card-body">
+              <h5>Applications for {{ selectedDrive.name }}</h5>
+              <table class="table table-sm">
+                <tr v-for="a in applications" :key="a.id">
+                  <td>{{ a.student_name }}</td><td>{{ a.status }}</td>
+                  <td>
+                    <select v-model="a._status" @change="updateStatus(a)">
+                      <option value="applied">Applied</option>
+                      <option value="shortlisted">Shortlist</option>
+                      <option value="selected">Selected</option>
+                      <option value="rejected">Reject</option>
+                    </select>
+                  </td>
+                </tr>
+              </table>
+              <button class="btn btn-sm btn-secondary" @click="selectedDrive = null">Back</button>
+            </div>
+          </div>
+        </div>
+      `,
+      data() {
+        return { company: null, drives: [], showCreateDrive: false, newDrive: { name: '', job_title: '', job_description: '', eligibility_criteria: '', application_deadline: '' }, selectedDrive: null, applications: [] };
+      },
+      mounted() { this.load(); },
+      methods: {
+        async load() {
+          const token = localStorage.getItem('token');
+          if (!token) {
+            alert('No token found. Please login again.');
+            return;
+          }
+          const r = await fetch(API + '/company/dashboard', { headers: { Authorization: 'Bearer ' + token } });
+          if (r.ok) {
+            const d = await r.json();
+            this.company = d.company;
+            this.drives = d.drives || [];
+          } else {
+            const data = await r.json().catch(() => ({}));
+            console.error('Company dashboard load error:', data);
+            if (r.status === 401 || r.status === 422) {
+              alert('Session expired. Please login again.');
+              localStorage.removeItem('token');
+              window.location.reload();
+            }
+          }
+        },
+        async createDrive() {
+          const r = await fetch(API + '/company/drives', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+            body: JSON.stringify(this.newDrive)
+          });
+          if (r.ok) { this.showCreateDrive = false; this.newDrive = { name: '', job_title: '', job_description: '', eligibility_criteria: '', application_deadline: '' }; this.load(); }
+        },
+        async viewApplications(d) {
+          this.selectedDrive = d;
+          const r = await fetch(API + '/company/drives/' + d.id + '/applications', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          if (r.ok) { this.applications = (await r.json()).map(a => ({ ...a, _status: a.status })); }
+        },
+        async updateStatus(a) {
+          await fetch(API + '/company/applications/' + a.id + '/status', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+            body: JSON.stringify({ status: a._status })
+          });
+        }
+      }
+    };
+
+    const StudentDashboard = {
+      name: 'StudentDashboard',
+      props: ['user'],
+      template: `
+        <div>
+          <h3 class="mb-4">Welcome {{ user.full_name || user.username }}</h3>
+          <div class="mb-3">
+            <a href="#" @click.prevent="showProfile = true" class="me-3">Edit Profile</a>
+          </div>
+          <div class="card mb-3" v-if="showProfile">
+            <div class="card-body">
+              <h5>Edit Profile</h5>
+              <input v-model="profile.full_name" class="form-control mb-2" placeholder="Full Name">
+              <input v-model="profile.department" class="form-control mb-2" placeholder="Department">
+              <input v-model="profile.cgpa" type="number" step="0.01" class="form-control mb-2" placeholder="CGPA">
+              <input v-model="profile.year" type="number" class="form-control mb-2" placeholder="Year">
+              <button class="btn btn-success btn-sm" @click="saveProfile">Save</button>
+              <button class="btn btn-link btn-sm" @click="showProfile = false">Cancel</button>
+            </div>
+          </div>
+          <h5>Approved Drives</h5>
+          <input v-model="driveSearch" class="form-control mb-2 w-50" placeholder="Search drives or companies">
+          <table class="table table-bordered">
+            <thead><tr><th>Drive</th><th>Company</th><th>Job Title</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr v-for="d in filteredDrives" :key="d.id">
+                <td>{{ d.name }}</td><td>{{ d.company_name }}</td><td>{{ d.job_title }}</td>
+                <td>
+                  <button class="btn btn-sm btn-primary" @click="apply(d)" v-if="!hasApplied(d.id)">Apply</button>
+                  <span v-else>Applied</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <h5 class="mt-4">My Applications</h5>
+          <table class="table table-bordered">
+            <thead><tr><th>Drive</th><th>Company</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              <tr v-for="a in myApplications" :key="a.id">
+                <td>{{ a.drive_name }}</td><td>{{ a.company_name }}</td><td>{{ a.status }}</td><td>{{ a.application_date && a.application_date.slice(0,10) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `,
+      data() {
+        return { approvedDrives: [], myApplications: [], showProfile: false, profile: {}, driveSearch: '' };
+      },
+      computed: {
+        filteredDrives() {
+          const q = (this.driveSearch || '').toLowerCase();
+          if (!q) return this.approvedDrives;
+          return this.approvedDrives.filter(d =>
+            (d.name && d.name.toLowerCase().includes(q)) ||
+            (d.company_name && d.company_name.toLowerCase().includes(q)) ||
+            (d.job_title && d.job_title.toLowerCase().includes(q))
+          );
+        }
+      },
+      mounted() { this.load(); this.profile = { ...this.user }; },
+      methods: {
+        async load() {
+          const r = await fetch(API + '/student/dashboard', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          if (r.ok) { const d = await r.json(); this.approvedDrives = d.approved_drives || []; this.myApplications = d.my_applications || []; }
+        },
+        hasApplied(driveId) {
+          return this.myApplications.some(a => a.drive_id === driveId);
+        },
+        async apply(d) {
+          const r = await fetch(API + '/drives/' + d.id + '/apply', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) this.load();
+          else alert(data.error || 'Apply failed');
+        },
+        async saveProfile() {
+          await fetch(API + '/student/profile', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+            body: JSON.stringify(this.profile)
+          });
+          this.showProfile = false;
+          this.load();
+        }
+      }
+    };
+
+    createApp({
+      data() {
+        return {
+          token: localStorage.getItem('token') || '',
+          user: null
+        };
+      },
+      async mounted() {
+        if (this.token) {
+          const r = await fetch(API + '/auth/me', { headers: { Authorization: 'Bearer ' + this.token } });
+          if (r.ok) this.user = await r.json();
+          else this.logout();
+        }
+      },
+      methods: {
+        logout() {
+          this.token = '';
+          this.user = null;
+          localStorage.removeItem('token');
+        },
+        onLogin(payload) {
+          this.token = payload.token;
+          this.user = payload.user;
+          localStorage.setItem('token', this.token);
+        },
+        onRegisterStudent(payload) {
+          this.token = payload.token;
+          this.user = payload.user;
+          localStorage.setItem('token', this.token);
+        },
+        onRegisterCompany(payload) {
+          this.token = payload.token;
+          this.user = payload.user;
+          localStorage.setItem('token', this.token);
+        }
+      },
+      template: `
+        <div class="min-vh-100 bg-light">
+          <nav class="navbar navbar-dark bg-primary" v-if="token">
+            <div class="container">
+              <span class="navbar-brand">Placement Portal</span>
+              <span class="text-white me-3">{{ user && (user.full_name || user.username) }} ({{ user && user.role }})</span>
+              <button class="btn btn-outline-light btn-sm" @click="logout">Logout</button>
+            </div>
+          </nav>
+          <main class="container py-4">
+            <template v-if="!token">
+              <LoginRegister @login="onLogin" @register-student="onRegisterStudent" @register-company="onRegisterCompany" />
+            </template>
+            <template v-else>
+              <AdminDashboard v-if="user && user.role === 'admin'" :user="user" />
+              <CompanyDashboard v-else-if="user && user.role === 'company'" :user="user" />
+              <StudentDashboard v-else-if="user && user.role === 'student'" :user="user" />
+              <div v-else>Loading...</div>
+            </template>
+          </main>
+        </div>
+      `,
+      components: { LoginRegister, AdminDashboard, CompanyDashboard, StudentDashboard }
+    }).mount('#app');
+  </script>
+</body>
+</html>
